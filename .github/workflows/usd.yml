@@ -1,0 +1,31 @@
+name: L?y t? gia USD VCB
+
+on:
+  schedule:
+    - cron: "30 1 * * *"   # 08:30 gi? Vi?t Nam (UTC+7)
+  workflow_dispatch:        # cho phep b?m ch?y tay ?? th?
+
+permissions:
+  contents: write
+
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: L?y t? gia
+        env:
+          SHEET_URL: ${{ secrets.SHEET_URL }}
+          SHEET_SECRET: ${{ secrets.SHEET_SECRET }}
+        run: node fetch_usd.mjs
+      - name: L?u CSV vao repo
+        run: |
+          git config user.name "github-actions"
+          git config user.email "actions@users.noreply.github.com"
+          git add data/usd.csv
+          git diff --cached --quiet || git commit -m "C?p nh?t t? gia USD"
+          git push
