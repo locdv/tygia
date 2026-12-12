@@ -1,31 +1,46 @@
-name: Lấy tỷ giá USD VCB
+name: Lay ty gia USD VCB va Agribank
 
 on:
   schedule:
-    - cron: "30 1 * * *"   # 08:30 giờ Việt Nam (UTC+7)
-  workflow_dispatch:        # cho phép bấm chạy tay để thử
+    - cron: "30 1 * * *"   # 08:30 gio Viet Nam (UTC+7)
+  workflow_dispatch:        # cho phep bam chay tay
 
 permissions:
-  contents: write
+  contents: write           # de commit data/usd.csv
+
+concurrency:
+  group: usd-rates          # khong cho 2 lan chay chong nhau
+  cancel-in-progress: false
 
 jobs:
   fetch:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Cai Node
+        uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Lấy tỷ giá
+
+      - name: Lay ty gia
         env:
           SHEET_URL: ${{ secrets.SHEET_URL }}
           SHEET_SECRET: ${{ secrets.SHEET_SECRET }}
         run: node fetch_usd.mjs
-      - name: Lưu CSV vào repo
+
+      - name: Luu CSV vao repo
+        if: always()        # van luu du lieu cua ngan hang chay duoc khi ngan hang kia loi
         run: |
           git config user.name "github-actions"
           git config user.email "actions@users.noreply.github.com"
-          git add data/usd.csv
-          git diff --cached --quiet || git commit -m "Cập nhật tỷ giá USD"
-          git push
+          git add data/usd.csv || true
+          if git diff --cached --quiet; then
+            echo "Khong co thay doi"
+          else
+            git commit -m "Cap nhat ty gia USD"
+            git pull --rebase origin ${{ github.ref_name }}
+            git push
+          fi
